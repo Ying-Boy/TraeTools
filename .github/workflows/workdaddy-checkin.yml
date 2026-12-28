@@ -1,0 +1,53 @@
+name: WorkDaddy Daily Checkin
+run-name: ${{ inputs.request_id || 'Work Buddy daily checkin' }}
+
+on:
+  schedule:
+    # 北京时间每天 09:00（UTC 01:00），错开 Trae 08:00 签到高峰
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: "TraeTools 运行标识"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run WorkDaddy checkin
+        env:
+          WORKBUDDY_ACCESS_TOKEN: ${{ secrets.WORKBUDDY_ACCESS_TOKEN }}
+          WORKBUDDY_REFRESH_TOKEN: ${{ secrets.WORKBUDDY_REFRESH_TOKEN }}
+          WORKBUDDY_API_HOST: ${{ secrets.WORKBUDDY_API_HOST }}
+          WORKBUDDY_UID: ${{ secrets.WORKBUDDY_UID }}
+          WORKBUDDY_DOMAIN: ${{ secrets.WORKBUDDY_DOMAIN }}
+          WORKBUDDY_ACCESS_TOKEN_2: ${{ secrets.WORKBUDDY_ACCESS_TOKEN_2 }}
+          WORKBUDDY_REFRESH_TOKEN_2: ${{ secrets.WORKBUDDY_REFRESH_TOKEN_2 }}
+          WORKBUDDY_API_HOST_2: ${{ secrets.WORKBUDDY_API_HOST_2 }}
+          WORKBUDDY_UID_2: ${{ secrets.WORKBUDDY_UID_2 }}
+          WORKBUDDY_DOMAIN_2: ${{ secrets.WORKBUDDY_DOMAIN_2 }}
+          WORKBUDDY_ACCESS_TOKEN_3: ${{ secrets.WORKBUDDY_ACCESS_TOKEN_3 }}
+          WORKBUDDY_REFRESH_TOKEN_3: ${{ secrets.WORKBUDDY_REFRESH_TOKEN_3 }}
+          WORKBUDDY_API_HOST_3: ${{ secrets.WORKBUDDY_API_HOST_3 }}
+          WORKBUDDY_UID_3: ${{ secrets.WORKBUDDY_UID_3 }}
+          WORKBUDDY_DOMAIN_3: ${{ secrets.WORKBUDDY_DOMAIN_3 }}
+          WORKBUDDY_ACCESS_TOKEN_4: ${{ secrets.WORKBUDDY_ACCESS_TOKEN_4 }}
+          WORKBUDDY_REFRESH_TOKEN_4: ${{ secrets.WORKBUDDY_REFRESH_TOKEN_4 }}
+          WORKBUDDY_API_HOST_4: ${{ secrets.WORKBUDDY_API_HOST_4 }}
+          WORKBUDDY_UID_4: ${{ secrets.WORKBUDDY_UID_4 }}
+          WORKBUDDY_DOMAIN_4: ${{ secrets.WORKBUDDY_DOMAIN_4 }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+        run: python workdaddy_checkin.py
