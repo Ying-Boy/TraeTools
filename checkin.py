@@ -4,9 +4,8 @@
 Trae 每日签到脚本（GitHub Actions 版）
 
 原理：
-  Trae 网页端的 JWT 只有 8 小时有效期，但真正的会话凭证是 HttpOnly Cookie
-  `X-Cloudide-Session`（约 14 天有效）。本脚本通过该 Cookie 调用
-  `GetUserToken` 接口换取全新 JWT，再用新 JWT 执行每日签到。
+  使用同步的浏览器 Token；平台返回 HTTP 401 时，若有网页会话则换取新 Token。
+  旧版纯会话凭证仍通过 GetUserToken 续期。
 
 依赖：仅标准库，无第三方依赖。
 
@@ -75,7 +74,10 @@ def checkin(token: str, device_id: str, action="claim") -> dict:
     }
     status, text = _post("/trae/api/v2/ug/checkin_credits/" + action, headers, "{}")
     try:
-        return {"http": status, "body": json.loads(text)}
+        decoded = json.loads(text)
+        if action == "claim" and status == 200 and decoded.get("checked_in") is not True:
+            return checkin(token, device_id, "status")
+        return {"http": status, "body": decoded}
     except json.JSONDecodeError:
         return {"http": status, "body": {"raw": text}}
 
@@ -118,6 +120,17 @@ def random_device_id():
     return str(random.randint(10**15, 10**16 - 1))
 
 
+def claim_with_credential(credential, device_id):
+    """支持旧版会话和同一账号的浏览器 Token / 会话组合。"""
+    if not credential.startswith("trae-v2:"):
+        return checkin(get_token(credential), device_id)
+    data = json.loads(credential[len("trae-v2:"):])
+    result = checkin(data["token"], device_id)
+    if result["http"] == 401 and data.get("session"):
+        return checkin(get_token(data["session"]), device_id)
+    return result
+
+
 def main():
     accounts = list(iter_sessions())
     if not accounts:
@@ -136,12 +149,8 @@ def main():
         device_id = device_id or random_device_id()
         print("[%s] 开始签到" % name)
         try:
-            token = get_token(session)
-            result = checkin(token, device_id)
+            result = claim_with_credential(session, device_id)
             body = result["body"]
-            if result["http"] == 200 and body.get("checked_in") is not True:
-                result = checkin(token, device_id, "status")
-                body = result["body"]
             ok = result["http"] == 200 and str(body.get("code")) == "0" and body.get("checked_in") is True
             credits = body.get("credits", 0)
             if ok:
