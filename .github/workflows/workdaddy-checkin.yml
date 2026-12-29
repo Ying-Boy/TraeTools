@@ -3,7 +3,7 @@ run-name: ${{ inputs.request_id || 'Work Buddy daily checkin' }}
 
 on:
   schedule:
-    - cron: "0 1 * * *"
+    - cron: "35 1 * * *"
   workflow_dispatch:
     inputs:
       request_id:
