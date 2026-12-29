@@ -198,6 +198,7 @@ def check_account(access_token, refresh_token, api_host, uid, domain):
 
     hosts = [api_host or DEFAULT_API_HOST]
     first401 = None
+    last_res = None
     for host in hosts:
         for path in CHECKIN_PATHS:
             res = checkin_once(token, host, uid, domain, path)
@@ -206,8 +207,13 @@ def check_account(access_token, refresh_token, api_host, uid, domain):
                 res["rotated"] = bool(rotated)
                 res["_token"] = token
                 return res
+            last_res = res
             if res["http"] == 401:
                 first401 = "登录身份过期"
+                continue
+            # 接口路径变更（404/405）、服务端异常或网络失败时继续尝试下一个候选路径，
+            # 不把「接口不存在」误判成账号签到失败。
+            if res["http"] <= 0 or res["http"] >= 400:
                 continue
             res["refreshed"] = refreshed
             res["rotated"] = bool(rotated)
@@ -216,6 +222,7 @@ def check_account(access_token, refresh_token, api_host, uid, domain):
     if first401 and refresh_token and not refreshed:
         token, rotated = get_token(refresh_token, api_host, access_token)
         refreshed = True
+        last_res = None
         for path in CHECKIN_PATHS:
             res = checkin_once(token, api_host, uid, domain, path)
             res["refreshed"] = True
@@ -223,8 +230,14 @@ def check_account(access_token, refresh_token, api_host, uid, domain):
             if res["ok"]:
                 res["_token"] = token
                 return res
-        return res
-    return {"ok": False, "message": first401 or "签到失败", "refreshed": refreshed, "rotated": rotated}
+            if res["http"] > 0 and res["http"] < 400:
+                last_res = res
+        if last_res:
+            return last_res
+    message = first401 or (last_res and last_res.get("message")) or "签到失败"
+    return {"ok": False, "message": message, "refreshed": refreshed, "rotated": bool(rotated),
+            "http": (last_res or {}).get("http", -1), "code": (last_res or {}).get("code"),
+            "url": (last_res or {}).get("url", "")}
 
 
 def iter_accounts(limit=4):
@@ -295,8 +308,14 @@ def main():
                 print("[%s] 签到成功%s%s：%s" % (name, extra, detail, res.get("message") or "OK"))
                 ok_names.append(name + ("（今日 +%s 积分）" % today_credit if today_credit else ""))
             else:
-                print("[%s] 签到失败：%s" % (name, res.get("message") or "未知错误"))
-                fail_names.append(name)
+                # 打印完整诊断（不含任何 token）：便于在 Actions 日志中直接定位是凭证、
+                # 接口路径还是业务响应导致失败，而不必猜哪个账号出了问题
+                detail = "HTTP %s，code=%s，url=%s" % (
+                    res.get("http", "-"), res.get("code", "-"), res.get("url") or "-")
+                if res.get("refreshed"):
+                    detail += "，已用 refreshToken 刷新"
+                print("[%s] 签到失败：%s（%s）" % (name, res.get("message") or "未知错误", detail))
+                fail_names.append(name + "（" + (res.get("message") or "未知错误") + "）")
                 all_ok = False
         except Exception as e:
             print("[%s] 签到异常：%s" % (name, e))
