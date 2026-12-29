@@ -186,7 +186,12 @@ def get_activity_status(access_token, api_host, uid, domain):
 
 
 def check_account(access_token, refresh_token, api_host, uid, domain):
-    """单账号签到：优先用 accessToken；401 且有 refreshToken 时刷新后再试。"""
+    """单账号签到：优先用本机同步的 accessToken。
+
+    令牌轮换统一由本机 WorkDaddy 引擎与「同步凭证」负责：云端不再在 accessToken
+    401 后用 refreshToken 自行刷新，否则会轮换掉 Secret 里的 refreshToken，
+    导致本机备份与云端 Secret 互相作废、第二天所有账号都签不到。
+    """
     token = access_token or ""
     refreshed = False
     rotated = False
@@ -219,22 +224,11 @@ def check_account(access_token, refresh_token, api_host, uid, domain):
             res["rotated"] = bool(rotated)
             return res
 
-    if first401 and refresh_token and not refreshed:
-        token, rotated = get_token(refresh_token, api_host, access_token)
-        refreshed = True
-        last_res = None
-        for path in CHECKIN_PATHS:
-            res = checkin_once(token, api_host, uid, domain, path)
-            res["refreshed"] = True
-            res["rotated"] = bool(rotated)
-            if res["ok"]:
-                res["_token"] = token
-                return res
-            if res["http"] > 0 and res["http"] < 400:
-                last_res = res
-        if last_res:
-            return last_res
-    message = first401 or (last_res and last_res.get("message")) or "签到失败"
+    if first401:
+        return {"ok": False, "message": "登录身份过期（HTTP 401）：请在久蓉Tools 里重新登录该 Work Buddy 账号并点「同步凭证」",
+                "refreshed": refreshed, "rotated": bool(rotated), "http": 401,
+                "code": (last_res or {}).get("code"), "url": (last_res or {}).get("url", "")}
+    message = (last_res and last_res.get("message")) or "签到失败"
     return {"ok": False, "message": message, "refreshed": refreshed, "rotated": bool(rotated),
             "http": (last_res or {}).get("http", -1), "code": (last_res or {}).get("code"),
             "url": (last_res or {}).get("url", "")}
@@ -318,8 +312,12 @@ def main():
                 fail_names.append(name + "（" + (res.get("message") or "未知错误") + "）")
                 all_ok = False
         except Exception as e:
-            print("[%s] 签到异常：%s" % (name, e))
-            fail_names.append(name)
+            msg = str(e)
+            if "刷新令牌失败" in msg or "401" in msg:
+                print("[%s] 凭证已失效：%s。请在久蓉Tools 里重新登录该 Work Buddy 账号，然后点「云端签到 → 同步凭证」" % (name, msg))
+            else:
+                print("[%s] 签到异常：%s" % (name, msg))
+            fail_names.append(name + "（" + msg + "）")
             all_ok = False
 
     if rotated_any:
