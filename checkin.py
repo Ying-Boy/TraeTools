@@ -134,8 +134,9 @@ def claim_with_credential(credential, device_id):
 def main():
     accounts = list(iter_sessions())
     if not accounts:
-        print("错误：缺少环境变量 TRAE_SESSION")
-        sys.exit(1)
+        # 统一工作流一次运行依次签到两平台；未部署 Trae 账号时跳过，不阻断 Work Buddy 步骤
+        print("未部署 Trae 账号，跳过 Trae 签到")
+        return
 
     webhook = os.environ.get("FEISHU_WEBHOOK", "").strip()
     ok_names, fail_names = [], []
