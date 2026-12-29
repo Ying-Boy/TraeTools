@@ -1,8 +1,8 @@
-name: Trae Daily Checkin
-run-name: ${{ inputs.request_id || 'Trae daily checkin' }}
+name: Daily Checkin
+run-name: ${{ inputs.request_id || 'Daily checkin' }}
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "30 1 * * *"
   workflow_dispatch:
     inputs:
       request_id:
@@ -31,3 +31,29 @@ jobs:
           TRAE_DEVICE_ID_4: ${{ secrets.TRAE_DEVICE_ID_4 }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
         run: python checkin.py
+      # 一个时间、一次运行依次签到两平台；Trae 某个账号失败也不阻断 Work Buddy 账号
+      - name: Work Buddy 签到
+        if: always()
+        env:
+          WORKBUDDY_ACCESS_TOKEN: ${{ secrets.WORKBUDDY_ACCESS_TOKEN }}
+          WORKBUDDY_REFRESH_TOKEN: ${{ secrets.WORKBUDDY_REFRESH_TOKEN }}
+          WORKBUDDY_API_HOST: ${{ secrets.WORKBUDDY_API_HOST }}
+          WORKBUDDY_UID: ${{ secrets.WORKBUDDY_UID }}
+          WORKBUDDY_DOMAIN: ${{ secrets.WORKBUDDY_DOMAIN }}
+          WORKBUDDY_ACCESS_TOKEN_2: ${{ secrets.WORKBUDDY_ACCESS_TOKEN_2 }}
+          WORKBUDDY_REFRESH_TOKEN_2: ${{ secrets.WORKBUDDY_REFRESH_TOKEN_2 }}
+          WORKBUDDY_API_HOST_2: ${{ secrets.WORKBUDDY_API_HOST_2 }}
+          WORKBUDDY_UID_2: ${{ secrets.WORKBUDDY_UID_2 }}
+          WORKBUDDY_DOMAIN_2: ${{ secrets.WORKBUDDY_DOMAIN_2 }}
+          WORKBUDDY_ACCESS_TOKEN_3: ${{ secrets.WORKBUDDY_ACCESS_TOKEN_3 }}
+          WORKBUDDY_REFRESH_TOKEN_3: ${{ secrets.WORKBUDDY_REFRESH_TOKEN_3 }}
+          WORKBUDDY_API_HOST_3: ${{ secrets.WORKBUDDY_API_HOST_3 }}
+          WORKBUDDY_UID_3: ${{ secrets.WORKBUDDY_UID_3 }}
+          WORKBUDDY_DOMAIN_3: ${{ secrets.WORKBUDDY_DOMAIN_3 }}
+          WORKBUDDY_ACCESS_TOKEN_4: ${{ secrets.WORKBUDDY_ACCESS_TOKEN_4 }}
+          WORKBUDDY_REFRESH_TOKEN_4: ${{ secrets.WORKBUDDY_REFRESH_TOKEN_4 }}
+          WORKBUDDY_API_HOST_4: ${{ secrets.WORKBUDDY_API_HOST_4 }}
+          WORKBUDDY_UID_4: ${{ secrets.WORKBUDDY_UID_4 }}
+          WORKBUDDY_DOMAIN_4: ${{ secrets.WORKBUDDY_DOMAIN_4 }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+        run: python workdaddy_checkin.py
