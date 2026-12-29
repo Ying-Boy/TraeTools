@@ -262,8 +262,10 @@ def beijing_now_str():
 def main():
     accounts = list(iter_accounts())
     if not accounts:
-        print("错误：缺少 WORKBUDDY_ACCESS_TOKEN 或 WORKBUDDY_REFRESH_TOKEN")
-        sys.exit(1)
+        # 统一工作流一次运行依次签到两平台；未部署 Work Buddy 账号时正常结束，
+        # 避免把已成功的 Trae 步骤连带标成失败运行
+        print("未部署 Work Buddy 账号，跳过 Work Buddy 签到")
+        return
 
     delay = float(os.environ.get("WORKBUDDY_DELAY_SECONDS", "3"))
     webhook = os.environ.get("FEISHU_WEBHOOK", "").strip()
